@@ -31,8 +31,11 @@ scripts/
   vw-update.sh              CI ビルドをダウンロード／インストールする（macOS 用。
                             バンドルに同梱され、プラグインから起動される）
   vw-update.ps1             同上の Windows 版（PowerShell。.vlb の隣に同梱される）
+  ci-wait.sh                CI の完了を待って exit する（ci-common.sh が待機の土台）
   lint.sh                   ローカルで全 lint（clang / cmake / yaml / shell …）
                             を実行する（CI と同じチェック。--fix で自動修正）
+CLAUDE.md                   Claude Code で作業するときの規約
+docs/upstream-sync.md       他のリポジトリからの知見の反映の台帳（確認した範囲・残り）
 .clang-format               C/C++ フォーマット規則（タブ・Allman ブレース等）
 .clang-tidy                 C/C++ 静的解析チェックの設定（WarningsAsErrors）
 .cmake-format.yaml          CMake の整形（cmake-format）＋ lint（cmake-lint）設定
@@ -372,8 +375,11 @@ diff-cover coverage.xml --compare-branch origin/main --markdown-report diff-cove
   `build-windows`（`windows-latest`・Visual Studio 2022）で、両者は**並行**して走ります。
   それぞれが対応するプラットフォームの SDK をダウンロードします。
 - SDK は一度だけダウンロードし、（トリミングした）SDK を**キャッシュ**するので、大きな
-  zip は以降の実行で再ダウンロードされません。強制的に再ダウンロードするにはワーク
-  フロー内の `VW_SDK_CACHE_KEY`（各ジョブに 1 つ）を変更します。
+  zip は以降の実行で再ダウンロードされません。キャッシュのキーには**配布中の SDK の版**
+  （`VW_SDK_URL` の ETag、無ければ Last-Modified）が入ります（`scripts/vw-sdk-cache-key.sh`）。
+  URL は `latest` のまま中身が差し替わるので、固定のキーでは古い SDK を復元し続けるためです。
+  同じ版を強制的に取り直すにはワークフロー内の `VW_SDK_CACHE_KEY`（キーの前半。各ジョブに
+  1 つ）を変更します。
 - 各ジョブが `SamplePlugin` と `SamplePluginDev` の**両方**をビルドし、コミットで刻印
   （`-DVW_BUILD_VERSION`）して成果物を確認・アップロードします（macOS はさらにアドホック
   署名）。PR ではエフェメラルなマージコミットではなく、PR の **head** コミット（あなたが
@@ -397,16 +403,39 @@ diff-cover coverage.xml --compare-branch origin/main --markdown-report diff-cove
   しません — dev ビルドはブランチ作業中にしか使わないので、一時的なエラーが出たら
   ジョブを再実行すれば十分です。
 
-`.github/workflows/cleanup-dev-release.yml` は、ブランチが削除されたときにその
-`dev-<branch>` プレリリース（とタグ）を削除し、dev ビルドが溜まらないようにします。
-`delete` イベントで起動されるため、デフォルトブランチ上のコピーから実行され、この
-ワークフローが `main` に入った後に削除されたブランチだけを対象とします。
+`.github/workflows/cleanup-dev-release.yml` は、**PR が閉じられたとき**（マージの有無を
+問わず）にその `dev-<branch>` プレリリース（とタグ）を削除し、dev ビルドが溜まらない
+ようにします。プレリリースは PR があるから公開されるものなので、PR が閉じた時点で不要に
+なります（ブランチの削除を契機にすると、マージ後にブランチを残したときに取り残されます）。
+`build.yml` と同じ concurrency グループに入り、そのブランチで走っているビルドを止めてから
+削除します。消すのはプレリリースだけで、同名の正式リリースには触れません。
 
 `.github/workflows/stable-release-healthcheck.yml` はスケジュール（6 時間ごと）で
 安全網として実行されます。公開済みの `stable` リリースが `main` の先頭からずれている
 場合 — つまり stable の公開を取りこぼした場合 — `main` で `build.yml` を再ディスパッチ
-して再ビルド・再公開します。スケジュール／`delete` 系のワークフローと同様に
+して再ビルド・再公開します。スケジュールで起動するワークフローは
 デフォルトブランチから実行されるため、`main` にマージされて初めて有効になります。
+
+### CI の完了を待つ（`scripts/ci-wait.sh`）
+
+PR・ブランチ・コミットの CI（チェック）が全部終わった瞬間に exit するクライアントです。
+Claude Code からは**必ずバックグラウンドで実行**し、その終了通知を完了の合図にします
+（`sleep` や手書きの待機ループで待たない。締切もウォッチドッグも無いため、API が固まると
+「CI は終わっているのに気付かない」状態になります）。
+
+```sh
+scripts/ci-wait.sh --pr 12      # PR の head（新しい push が入ったら追随する）
+scripts/ci-wait.sh --ref main   # ブランチ / タグ
+scripts/ci-wait.sh              # いま checkout しているブランチ
+# 最終行: ci-wait: done (conclusion=<結果> exit=<終了コード>)
+```
+
+`success` 以外は exit 1 です。`timed-out-waiting` / `api-error` は待機側が見届けられ
+なかったことを表し、CI の失敗ではありません。リポジトリは `origin` から引くので、テンプ
+レートから作ったリポジトリでも書き換えずに使えます（`VW_REPO` で上書き可）。トークンは
+`GH_TOKEN` / `GITHUB_TOKEN`、無ければ `gh auth token` を使います。待機の土台
+（`scripts/ci-common.sh`）は「どんな異常でも必ず有限時間で exit する」ことを
+`tests/ci-wait.test.sh` で回帰テストしています。
 
 ## コーディング規則の強制（Lint）
 

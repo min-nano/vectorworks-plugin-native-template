@@ -43,8 +43,11 @@ jobs:
       # Where the trimmed SDK lives after the first download. This directory is
       # what gets cached, so we never download the 800 MB zip more than once.
       VW_SDK_DIR: ${{ github.workspace }}/vw-sdk
-      # Bump the "v" suffix to force a fresh SDK download (e.g. after Vectorworks
-      # publishes a new "latest" SDK).
+      # Prefix of the SDK cache key. scripts/vw-sdk-cache-key.sh appends the
+      # published SDK's version (ETag / Last-Modified of VW_SDK_URL), because the
+      # "latest" URL silently serves a new SDK under the same name; a fixed key
+      # kept restoring the old one. Bump the "v" suffix only to force a fresh
+      # download of the same version.
       VW_SDK_CACHE_KEY: vw-sdk-2026-NNA-mac-v3
 
     steps:
@@ -83,6 +86,15 @@ jobs:
         with:
           xcode-version: "16.2"
 
+      # Key the cache by the SDK version actually published at VW_SDK_URL (the
+      # "latest" URL does not change when the SDK does). If the version cannot
+      # be read, the key is unique per run and restore-keys falls back to the
+      # newest cached SDK.
+      - name: Compute Vectorworks SDK cache key
+        id: sdk-key
+        shell: bash
+        run: scripts/vw-sdk-cache-key.sh "$VW_SDK_CACHE_KEY"
+
       # Restore the previously trimmed SDK if we have it. Only SDKLib/Include and
       # SDKLib/LibMac are kept, so the cache is a few tens of MB rather than 800.
       - name: Restore Vectorworks SDK cache
@@ -90,7 +102,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ env.VW_SDK_DIR }}
-          key: ${{ env.VW_SDK_CACHE_KEY }}
+          key: ${{ steps.sdk-key.outputs.key }}
+          restore-keys: ${{ steps.sdk-key.outputs.restore-keys }}
 
       - name: Download and trim Vectorworks SDK
         if: steps.sdk-cache.outputs.cache-hit != 'true'
@@ -117,6 +130,10 @@ jobs:
           #  - LibMac:  libVWSDK.a and the VWMM framework
           #  - Source:  some Include/ headers #include ../../../Source/VWSDK/...
           #  - ToolsMac: the BuildVWR tool that packages the .vwr resource
+          # Start from an empty directory: restore-keys may have restored an
+          # older SDK here (cache miss on the exact key), and cp -R into an
+          # existing folder would nest the new copy inside the old one.
+          rm -rf "$VW_SDK_DIR"
           mkdir -p "$VW_SDK_DIR/SDKLib"
           cp -R "$sdklib/Include" "$VW_SDK_DIR/SDKLib/Include"
           cp -R "$sdklib/LibMac" "$VW_SDK_DIR/SDKLib/LibMac"
@@ -247,7 +264,9 @@ jobs:
       # Where the trimmed SDK lives after the first download (this is what gets
       # cached, so the large zip is never downloaded more than once).
       VW_SDK_DIR: ${{ github.workspace }}/vw-sdk-win
-      # Bump the "v" suffix to force a fresh SDK download.
+      # Prefix of the SDK cache key; the published SDK's version is appended by
+      # scripts/vw-sdk-cache-key.sh (see build-mac). Bump the "v" suffix only to
+      # force a fresh download of the same version.
       VW_SDK_CACHE_KEY: vw-sdk-2026-NNA-win-v1
 
     steps:
@@ -278,6 +297,15 @@ jobs:
         with:
           ref: ${{ steps.ctx.outputs.sha }}
 
+      # Key the cache by the SDK version actually published at VW_SDK_URL (the
+      # "latest" URL does not change when the SDK does). If the version cannot
+      # be read, the key is unique per run and restore-keys falls back to the
+      # newest cached SDK.
+      - name: Compute Vectorworks SDK cache key
+        id: sdk-key
+        shell: bash
+        run: scripts/vw-sdk-cache-key.sh "$VW_SDK_CACHE_KEY"
+
       # Restore the previously trimmed SDK if we have it. Only the pieces needed
       # to build a Windows plug-in are kept, so the cache is small.
       - name: Restore Vectorworks SDK cache
@@ -285,7 +313,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ env.VW_SDK_DIR }}
-          key: ${{ env.VW_SDK_CACHE_KEY }}
+          key: ${{ steps.sdk-key.outputs.key }}
+          restore-keys: ${{ steps.sdk-key.outputs.restore-keys }}
 
       - name: Download and trim Vectorworks SDK
         if: steps.sdk-cache.outputs.cache-hit != 'true'
@@ -317,6 +346,12 @@ jobs:
           #  - LibWin:   VWSDK.lib and the VWMM import library
           #  - Source:   some Include/ headers #include ../../../Source/VWSDK/...
           #  - ToolsWin: buildvwr.exe + 7-Zip, which package the .vwr resource
+          # Start from an empty directory: restore-keys may have restored an
+          # older SDK here (cache miss on the exact key), and its files would
+          # otherwise survive next to the new ones.
+          if (Test-Path -LiteralPath $env:VW_SDK_DIR) {
+            Remove-Item -LiteralPath $env:VW_SDK_DIR -Recurse -Force
+          }
           $dst = Join-Path $env:VW_SDK_DIR 'SDKLib'
           New-Item -ItemType Directory -Force -Path $dst | Out-Null
           foreach ($sub in 'Include','LibWin','Source','ToolsWin') {

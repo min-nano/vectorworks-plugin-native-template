@@ -113,6 +113,31 @@ if(NOT WIN32)
 	endif()
 endif()
 
+# CI-wait clients (scripts/ci-common.sh + scripts/ci-wait.sh) via bash + a fake
+# `curl` on PATH. These are developer tooling rather than plug-in code, but the
+# property they encode — a wait that ALWAYS terminates and never mistakes "CI has
+# not started" or "run cancelled by a newer push" for a green build — broke twice
+# in vectorworks-plugin-import-ifc-homeskz, and each break cost a session that
+# never noticed CI had finished. Same skip/require policy as the updater harnesses.
+if(NOT WIN32)
+	find_program(BASH_PROGRAM bash)
+	if(BASH_PROGRAM)
+		add_test(NAME CiWaitScriptTests COMMAND "${BASH_PROGRAM}"
+												"${CMAKE_CURRENT_SOURCE_DIR}/ci-wait.test.sh")
+		set_tests_properties(
+			CiWaitScriptTests PROPERTIES ENVIRONMENT
+										 "VW_REQUIRE_SCRIPT_TESTS=${VW_REQUIRE_SCRIPT_TESTS}")
+		# The suite deliberately waits on real deadlines (a few seconds each) and has
+		# its own ceiling; keep ctest's above it so a hang is reported by the suite
+		# itself rather than as an opaque ctest timeout. COST starts it first: most
+		# of its ~30 s is waiting, which then overlaps the other tests.
+		set_tests_properties(CiWaitScriptTests PROPERTIES TIMEOUT 900 COST 30)
+	elseif(VW_REQUIRE_SCRIPT_TESTS)
+		message(FATAL_ERROR "VW_REQUIRE_SCRIPT_TESTS is ON but 'bash' was not found: the CI-wait "
+							"script tests (ci-wait.test.sh) cannot run.")
+	endif()
+endif()
+
 # Windows updater (scripts/vw-update.ps1) via PowerShell 7 (pwsh) + stubbed
 # Invoke-GH/Invoke-WebRequest. No Pester needed — the harness is self-contained.
 find_program(PWSH_PROGRAM pwsh)

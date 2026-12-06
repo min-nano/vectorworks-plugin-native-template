@@ -1,35 +1,63 @@
 name: Clean up dev prerelease
 
-# When a branch is deleted, remove the matching "dev-<branch>" prerelease (and
-# its tag) that build.yml published for it, so old dev builds don't pile up.
+# When a pull request is closed (merged or not), remove the "dev-<branch>"
+# prerelease (and its tag) that build.yml published for it, so old dev builds
+# don't pile up.
 #
-# NOTE: `delete`-triggered workflows always run from the copy of this file on
-# the DEFAULT branch, so this only takes effect once it is merged to main; it
-# then fires for branches deleted after that point.
+# WHY THE PULL REQUEST, NOT THE BRANCH: the prerelease exists because a PR was
+# open — build.yml only publishes it on `pull_request` — so the PR closing is
+# the moment it stops being useful. Keying on branch deletion (what this
+# workflow used to do) left the prerelease behind whenever the branch was kept
+# after the merge, and raced a build still publishing for that branch.
+# (Learned in vectorworks-plugin-import-ifc-homeskz #78.)
+#
+# NOTE: a `pull_request` workflow runs from the copy of this file on the PR's
+# merge ref (head merged into base), so this only takes effect once it is on
+# main — a PR that predates the merge picks it up as soon as its merge ref is
+# recomputed against the updated main.
 on:
-  delete:
+  pull_request:
+    types: [closed]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   cleanup:
-    # Only branch deletions (not tag deletions) map to a dev prerelease.
-    if: github.event.ref_type == 'branch' && github.event.ref != 'main'
+    # Only same-repo PRs ever published a prerelease (a fork PR's GITHUB_TOKEN
+    # is read-only, so build.yml's release job skips them).
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Join build.yml's concurrency group for this branch, so a build still in
+    # flight is cancelled before the prerelease is removed (otherwise it could
+    # publish again right after). Keep this expression identical to build.yml's
+    # `build-${{ github.ref }}`: on pull_request, github.ref is the PR's merge
+    # ref (refs/pull/<n>/merge) in both workflows.
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Delete the branch's dev prerelease
+      - name: Delete the pull request's dev prerelease
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The branch name comes from the PR, so pass it through the environment
+          # rather than splicing ${{ }} into the script (it must never become
+          # shell syntax).
+          BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
-          branch="${{ github.event.ref }}"
           # Same slug rule as the "Publish dev prerelease" step in build.yml.
-          slug="$(printf '%s' "$branch" | tr '/:@ ' '----' | tr -c 'A-Za-z0-9._-' '-')"
+          slug="$(printf '%s' "$BRANCH" | tr '/:@ ' '----' | tr -c 'A-Za-z0-9._-' '-')"
           tag="dev-${slug}"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Deleting release + tag: $tag (branch: $branch)"
-            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          # Only ever delete a PRERELEASE: never touch a same-named full release.
+          prerelease="$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq .prerelease 2>/dev/null || true)"
+          if [ "$prerelease" = "true" ]; then
+            gh release delete "$tag" --repo "$GH_REPO" --cleanup-tag --yes
+            echo "Removed the dev prerelease $tag (branch: $BRANCH)."
           else
-            echo "No dev release for '$branch' (expected tag '$tag'); nothing to clean up."
+            echo "No dev prerelease for '$BRANCH' (expected tag '$tag'); nothing to clean up."
           fi
