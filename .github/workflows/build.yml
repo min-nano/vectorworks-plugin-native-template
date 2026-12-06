@@ -375,13 +375,17 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           choco install --no-progress -y ninja
-          # Install the LATEST LLVM rather than pinning a version: the runner's
-          # MSVC standard-library headers static_assert "expected Clang 20 or
-          # newer" and use Clang-20 builtins, so clang-cl / clang-tidy must be new
-          # enough to parse them. (macOS pins llvm@18 because AppleClang + libc++
-          # there impose no such requirement.) Bump the runner's MSVC and this
-          # both track "latest", so they stay compatible.
-          choco install --no-progress -y llvm
+          # Use the LATEST LLVM rather than pinning a version: the runner's
+          # MSVC standard-library headers static_assert a minimum Clang (STL1000;
+          # "expected Clang 22 or newer" as of MSVC 14.52) and use that Clang's
+          # builtins, so clang-cl / clang-tidy must be new enough to parse them.
+          # (macOS pins llvm@18 because AppleClang + libc++ there impose no such
+          # requirement.) Bump the runner's MSVC and this both track "latest", so
+          # they stay compatible.
+          # `upgrade`, not `install`: the runner image ships an older LLVM, and
+          # `choco install` treats it as "already installed" and keeps it.
+          choco upgrade --no-progress -y llvm
+          & "C:\Program Files\LLVM\bin\clang-tidy.exe" --version
           "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Configure compile database (Ninja + clang-cl, no build)
