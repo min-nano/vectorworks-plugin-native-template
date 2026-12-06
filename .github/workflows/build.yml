@@ -379,8 +379,9 @@ jobs:
           # standard-library headers, which static_assert a minimum Clang (STL1000;
           # "expected Clang 22 or newer" as of MSVC 14.52) and use that Clang's
           # builtins. Not "latest": a new major adds clang-tidy checks that the
-          # wildcard groups in .clang-tidy then enable (LLVM 23 failed this job on
-          # portability-avoid-pragma-once and others). The IFC import plugin pins
+          # wildcard groups in .clang-tidy then enable (LLVM 23 flagged single-
+          # character `operator+=` that 22 does not; .clang-tidy lists the checks
+          # newer than 18 that are turned off). The IFC import plugin pins
           # the same version (LLVM_CHOCO_VERSION). When the runner's MSVC asks for
           # a newer Clang, raise this. (macOS pins llvm@18 because AppleClang +
           # libc++ there impose no such requirement.)
