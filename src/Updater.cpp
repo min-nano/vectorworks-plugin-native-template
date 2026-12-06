@@ -106,6 +106,9 @@ namespace
 			cmd += " " + ShellQuote(a);
 		cmd += " 2>/dev/null";
 
+		// Going through the shell is intended: it runs the bundled script, and every
+		// argument is ShellQuote'd above.
+		// NOLINTNEXTLINE(bugprone-command-processor)
 		FILE* pipe = ::popen(cmd.c_str(), "r");
 		if (pipe == nullptr)
 			return false;
@@ -212,6 +215,9 @@ namespace
 			cmd += " " + CmdQuote(a);
 		cmd += " 2>NUL";
 
+		// Going through the shell is intended: it runs the bundled script, and every
+		// argument is CmdQuote'd above.
+		// NOLINTNEXTLINE(bugprone-command-processor)
 		FILE* pipe = ::_popen(cmd.c_str(), "r");
 		if (pipe == nullptr)
 		{
