@@ -671,3 +671,11 @@ powershell -ExecutionPolicy Bypass -File scripts\vw-update.ps1 do-install <url> 
 環境変数で上書き可能: `VW_REPO`（owner/repo）、`VW_PLUGINS_DIR`（インストール先）。
 2 つのチャンネルは別名のプラグインをインストールするので、stable と dev が互いを
 上書きすることはありません。
+
+## ライセンス
+
+[Apache License 2.0](LICENSE) です。著作権の表示は [NOTICE](NOTICE) に記載しています。
+テンプレートから作成したプラグインは、LICENSE と NOTICE を残せば改変・再配布でき、
+追加した部分には別のライセンスを選ぶこともできます（Apache License 2.0 の第 4 条）。
+Vectorworks SDK は本リポジトリに含まれず、本ライセンスの対象外です（Vectorworks, Inc. の
+条件で配布されている SDK を別途取得して使用します）。
