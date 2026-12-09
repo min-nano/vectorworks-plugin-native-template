@@ -1,5 +1,5 @@
 #!/bin/sh
-# SDK のキャッシュのキーを、配布されている SDK の版から決定する（README「継続的インテグレーション
+# SDK のキャッシュのキーを、配布されている SDK の版から決定する（docs/ci.md「継続的インテグレーション
 # （CI）」）。SDK の URL は latest で、SDK が差し替えられても同一であるため、HEAD の ETag（無ければ
 # Last-Modified）をキーに含める。構成は SDK リファレンスの scripts/vw-sdk-cache-key.sh と同一。
 #
