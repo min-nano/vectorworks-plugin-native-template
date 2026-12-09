@@ -138,6 +138,23 @@ if(NOT WIN32)
 	endif()
 endif()
 
+# Identifier rename tool (scripts/rename.py) via bash + python3 + git + iconv. It
+# runs on a copy of the repository, so it never touches the working tree. Same
+# skip/require policy as the updater harnesses.
+if(NOT WIN32)
+	find_program(BASH_PROGRAM bash)
+	if(BASH_PROGRAM)
+		add_test(NAME RenameScriptTests COMMAND "${BASH_PROGRAM}"
+												"${CMAKE_CURRENT_SOURCE_DIR}/rename.test.sh")
+		set_tests_properties(
+			RenameScriptTests PROPERTIES ENVIRONMENT
+										 "VW_REQUIRE_SCRIPT_TESTS=${VW_REQUIRE_SCRIPT_TESTS}")
+	elseif(VW_REQUIRE_SCRIPT_TESTS)
+		message(FATAL_ERROR "VW_REQUIRE_SCRIPT_TESTS is ON but 'bash' was not found: the rename "
+							"script tests (rename.test.sh) cannot run.")
+	endif()
+endif()
+
 # Windows updater (scripts/vw-update.ps1) via PowerShell 7 (pwsh) + stubbed
 # Invoke-GH/Invoke-WebRequest. No Pester needed — the harness is self-contained.
 find_program(PWSH_PROGRAM pwsh)
