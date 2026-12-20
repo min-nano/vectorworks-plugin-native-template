@@ -44,7 +44,8 @@ push すれば CI（[docs/ci.md](docs/ci.md)）が macOS と Windows でビル�
 | [docs/structure.md](docs/structure.md) | ファイルの構成と、共存できる 2 つのプラグイン（stable と dev） |
 | [docs/identifiers.md](docs/identifiers.md) | プレースホルダー識別子と、一括で置き換える `scripts/rename.py` |
 | [docs/build.md](docs/build.md) | ローカルでのビルド（macOS・Windows） |
-| [docs/install.md](docs/install.md) | インストールと実行（社内 / 未署名での利用） |
+| [docs/install.md](docs/install.md) | インストールと実行（未署名での利用） |
+| [docs/distribution.md](docs/distribution.md) | 外部へ配布する場合の署名とクレデンシャル |
 | [docs/testing.md](docs/testing.md) | テストとカバレッジ |
 | [docs/ci.md](docs/ci.md) | 継続的インテグレーション（CI）と、CI の完了の待ち方 |
 | [docs/lint.md](docs/lint.md) | コーディング規則の強制（Lint） |
