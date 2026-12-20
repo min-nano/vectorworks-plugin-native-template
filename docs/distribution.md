@@ -11,9 +11,9 @@
 | Vectorworks 開発者クレデンシャル | 起動時に「開発元不明のプラグイン」の確認が表示され、既定で無効化される。利用者が有効化すれば使える | 開発元が表示され、確認の対象から外れる | Vectorworks（パートナープログラム） |
 | Apple Developer ID の署名と公証（macOS） | ダウンロードした zip から展開したバンドルは Gatekeeper に止められることがあり、利用者が隔離フラグを解除する（`xattr`） | 公証済みのバンドルは、隔離フラグを解除しなくても Gatekeeper に止められない（Vectorworks での読み込みは未確認。下記） | Apple（Apple Developer Program） |
 
-Windows には Gatekeeper に当たる確認が無く、Authenticode の署名は「開発元不明」の確認に影響
-しません（SDK リファレンス
-[Findings「Plug-in Modules」の「開発元」とは何か](https://github.com/min-nano/vectorworks-developer-sdk-reference/blob/main/Findings/Plug-in%20Modules.md#開発元とは何かバイナリ根拠)）。
+Windows には Gatekeeper に当たる確認がありません。Windows のコード署名（Authenticode）は
+Vectorworks のクレデンシャルとは別のもので、「開発元不明のプラグイン」の確認の対象から外す
+のはクレデンシャルです。
 
 ## Vectorworks 開発者クレデンシャル
 
@@ -32,11 +32,6 @@ Vectorworks 2026 は、SDK のプラグインと暗号化したスクリプト�
 （[docs/structure.md](structure.md)。既定では `SamplePlugin` / `SamplePluginDev`）。dev も
 配る場合は、一覧に両方の名前を記述します。配布物（CI の zip・自動アップデート）にクレデンシャルの
 ファイルを含める処理はテンプレートにありません。
-
-利用者が有効化した記録は、プラグインのフルパスで残ります（SDK リファレンス
-[Findings「Plug-in Modules」の「開発元不明のプラグイン」のダイアログ](https://github.com/min-nano/vectorworks-developer-sdk-reference/blob/main/Findings/Plug-in%20Modules.md#開発元不明のプラグインのダイアログ有効化はフルパスで覚え出るのは無効があるときと約-24-時間おきwindowsmacos)）。
-クレデンシャルを用意しない場合も、同じ場所で入れ替える限り、更新のたびに有効化し直す必要は
-ありません。
 
 ## macOS の署名と公証
 
