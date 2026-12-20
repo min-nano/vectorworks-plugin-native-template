@@ -31,8 +31,8 @@ C++ SDK でネイティブな Vectorworks 2026 プラグインを作るための
    ```
 
 4. **Vectorworks の `Plug-Ins` フォルダへ置き、起動して有効化します**（[docs/install.md](docs/install.md)）。
-   未署名のプラグインなので、起動時の「開発元不明のプラグイン」の確認で有効化し、コマンドを
-   ワークスペースに追加します。
+   CI のビルドは未署名なので、起動時の「開発元不明のプラグイン」の確認で有効化し、コマンドを
+   ワークスペースに追加します。外部へ配布する場合は署名を付けます（[docs/distribution.md](docs/distribution.md)）。
 
 push すれば CI（[docs/ci.md](docs/ci.md)）が macOS と Windows でビルドし、リリースとプラグイン自身の
 自動アップデート（[docs/auto-update.md](docs/auto-update.md)）まで動きます。
@@ -45,7 +45,7 @@ push すれば CI（[docs/ci.md](docs/ci.md)）が macOS と Windows でビル�
 | [docs/identifiers.md](docs/identifiers.md) | プレースホルダー識別子と、一括で置き換える `scripts/rename.py` |
 | [docs/build.md](docs/build.md) | ローカルでのビルド（macOS・Windows） |
 | [docs/install.md](docs/install.md) | インストールと実行（未署名での利用） |
-| [docs/distribution.md](docs/distribution.md) | 外部へ配布する場合の署名とクレデンシャル |
+| [docs/distribution.md](docs/distribution.md) | 配布するプラグインの署名（クレデンシャル・Developer ID・公証）と、署名を付さない場合の動作 |
 | [docs/testing.md](docs/testing.md) | テストとカバレッジ |
 | [docs/ci.md](docs/ci.md) | 継続的インテグレーション（CI）と、CI の完了の待ち方 |
 | [docs/lint.md](docs/lint.md) | コーディング規則の強制（Lint） |
