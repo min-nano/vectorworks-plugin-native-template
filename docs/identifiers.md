@@ -19,9 +19,9 @@ git status   # 書き換えたファイルと、改名した resources/ を確�
 | バンドル／出力名 | `SamplePlugin` / `SamplePluginDev` | `CMakeLists.txt`、`src/BuildConfig.h`、`resources/` フォルダ名、`scripts/vw-update.sh`、`scripts/vw-update.ps1`、`.github/workflows/build.yml` |
 | バンドル ID（macOS） | `com.example.vectorworks.SamplePlugin(Dev)` | `CMakeLists.txt` |
 | メニューカテゴリ | `Sample` / `Sample (Dev)` | `resources/*/Strings/*.vwstrings` |
-| C++ 名前空間・クラス | `SamplePlugin` / `CExtMenuSample` / `CSampleMenu_EventSink` | `src/Extensions/ExtMenu.{h,cpp}`、`src/ModuleMain.cpp` |
-| VCOM ユニバーサル名 | `CExtMenuSample_SamplePlugin(Dev)` | `src/BuildConfig.h` |
-| 拡張機能 UUID | stable / dev 各 1 個 | `src/Extensions/ExtMenu.cpp`（一意である必要があるため `uuidgen` で再生成） |
+| C++ 名前空間・クラス | `SamplePlugin` / `CExtMenuSample(Update)` / `CSampleMenu(Update)_EventSink` | `src/Extensions/Ext*Menu.{h,cpp}`、`src/ModuleMain.cpp` |
+| VCOM ユニバーサル名 | `CExtMenuSample(Update)_SamplePlugin(Dev)` | `src/BuildConfig.h` |
+| 拡張機能 UUID | メニューコマンドごとに stable / dev 各 1 個 | `src/Extensions/Ext*Menu.cpp`（一意である必要があるため `uuidgen` で再生成） |
 | リポジトリ | `min-nano/vectorworks-plugin-native-template` | `scripts/vw-update.sh` / `scripts/vw-update.ps1` / `scripts/ci-common.sh` の `VW_REPO` 既定値 |
 
 `.vwstrings` は UTF-16LE（BOM 付き・CRLF 改行）です。編集時はエンコーディングを保持

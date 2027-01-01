@@ -213,7 +213,7 @@ namespace SamplePlugin::UpdaterParse
 	// glue that acts on the result.
 	// ---------------------------------------------------------------------
 
-	// Outcome of interpreting `q-stable` output for the stable-channel startup
+	// Outcome of interpreting `q-stable` output for the stable-channel update
 	// check. offerUpdate is the single decision Updater.cpp acts on; the other
 	// fields feed the dialog it then shows.
 	struct StableStatus
@@ -228,32 +228,55 @@ namespace SamplePlugin::UpdaterParse
 	// offerUpdate is true only when the output is well-formed (no error= line,
 	// both latest and url present) AND latest differs from the installed commit.
 	// A transient error, incomplete output, or an already-current install all
-	// yield offerUpdate == false (Updater.cpp then stays silent).
+	// yield offerUpdate == false (the flow then reports which one it was).
 	inline StableStatus EvaluateStable(const std::string& out)
 	{
 		StableStatus s;
 		if (!ValueOf(out, "error").empty())
-			return s; // offline / transient -> stay silent
+			return s; // offline / transient
 		s.installed = ValueOf(out, "installed");
 		s.latest = ValueOf(out, "latest");
 		s.url = ValueOf(out, "url");
 		if (s.latest.empty() || s.url.empty())
-			return s; // incomplete -> stay silent
+			return s; // incomplete
 		if (s.installed == s.latest)
-			return s; // already current -> no dialog
+			return s; // already current
 		s.offerUpdate = true;
 		return s;
 	}
 
+	// The dev build the picker treats as current: the one installed ON DISK. It
+	// differs from the running one after an install whose restart was postponed, and
+	// then it is the one that will load next. `q-dev` prints only its commit, so the
+	// branch comes from the matching prerelease. An unreadable stamp ("none" /
+	// "unknown") falls back to the running build.
+	inline DevBuild ResolveCurrentDevBuild(const std::string& out, const std::string& runningBranch,
+										   const std::string& runningCommit)
+	{
+		DevBuild current;
+		current.name = runningBranch;
+		current.commit = runningCommit;
+		std::string const installed = ValueOf(out, "installed");
+		if (installed.empty() || installed == "none" || installed == "unknown" ||
+			installed == runningCommit)
+			return current;
+		current.name = "?"; // its prerelease may be gone
+		current.commit = installed;
+		for (const DevBuild& b : ParseDevBuilds(out))
+			if (b.commit == installed)
+				current.name = b.name;
+		return current;
+	}
+
 	// The builds the dev picker offers to switch TO: every parsed build except
-	// the one already running (matched by commit). Order is preserved, so
+	// the current one (matched by commit). Order is preserved, so
 	// candidate i maps to picker entry i+1 (entry 0 is the "keep current" row).
 	inline std::vector<DevBuild> DevSwitchCandidates(const std::string& out,
-													 const std::string& runningCommit)
+													 const std::string& currentCommit)
 	{
 		std::vector<DevBuild> others;
 		for (const DevBuild& b : ParseDevBuilds(out))
-			if (b.commit != runningCommit)
+			if (b.commit != currentCommit)
 				others.push_back(b);
 		return others;
 	}

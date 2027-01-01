@@ -72,12 +72,6 @@ CSampleMenu_EventSink::~CSampleMenu_EventSink() = default;
 
 void CSampleMenu_EventSink::DoInterface()
 {
-	// Note: the dev-build picker is NOT run here. It runs once at Vectorworks
-	// start-up (see plugin_module_main -> RunDevStartupCheck) because a compiled
-	// plug-in can only be swapped in at load time, and because the command may be
-	// re-invoked programmatically — a picker on the command path would then pop up
-	// repeatedly. So the command just does its work below, every time it runs.
-
 	// This is the whole point of the plug-in for now: tell the user it ran,
 	// and show exactly which build is loaded so a freshly-installed update can
 	// be verified at a glance. VW_BUILD_BRANCH is the git branch the build came

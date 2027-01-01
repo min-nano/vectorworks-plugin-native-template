@@ -11,8 +11,8 @@
 1. **`UpdaterParseTests`** … `src/UpdaterParse.h` の純粋ロジック（`std::string` /
    `std::vector` だけに依存し、`gSDK`・`dladdr`・Win32・VWFC ダイアログに一切触れない
    関数）を関数単位でテストします。
-2. **`UpdaterFlowTests`** … 起動時の更新フロー本体（`RunStableStartupCheckWith` /
-   `RunDevStartupCheckWith`、`src/UpdaterFlow.cpp`）を、**フェイクの `IUpdaterHost`**
+2. **`UpdaterFlowTests`** … 更新フロー本体（`RunStableUpdateCheckWith` /
+   `RunDevUpdateCheckWith`、`src/UpdaterFlow.cpp`）を、**フェイクの `IUpdaterHost`**
    越しに丸ごと動かして、分岐とダイアログ文言まで検証します（後述）。
 3. **`UpdaterRobustnessTests`** … `src/UpdaterParse.h` のパーサに **予期しない外部入力**
    （壊れたスクリプト出力・埋め込み NUL・巨大／退化した行・ランダムなバイト列）を
@@ -44,7 +44,7 @@
 | スクリプト出力の解析 | `Trim` / `ValueOf` / `ParseDevBuilds` | `key=value` 行・`build\t…` 行の解析 |
 | コマンドライン生成 | `ShellQuote` / `CmdQuote` | `/bin/sh`・cmd.exe 用の安全なクオート |
 | 自パスからの導出 | `Mac*FromBinary` / `Win*FromPath/Dir` | 同梱スクリプト・Plug-Ins フォルダのパス導出 |
-| **更新フローの判断** | `EvaluateStable` / `DevSwitchCandidates` / `ResolveDevSelection` / `InstallReportedOk` / `InstallErrorText` | 「更新があるか」「切替候補はどれか」「選択→ビルド」「インストール成否」 |
+| **更新フローの判断** | `EvaluateStable` / `ResolveCurrentDevBuild` / `DevSwitchCandidates` / `ResolveDevSelection` / `InstallReportedOk` / `InstallErrorText` | 「更新があるか」「切替候補はどれか」「選択→ビルド」「インストール成否」 |
 
 最後の「更新フローの判断」層は、もともと `Updater.cpp` の `gSDK` 呼び出しの合間に
 インラインで書かれていた分岐です。純粋関数として切り出したことで単体テストの対象になり、
@@ -53,7 +53,7 @@
 ## フロー全体のテスト（インターフェイス／フェイク方式）
 
 判断だけでなく **フロー全体**（スクリプトに問い合わせ→判断→ダイアログ→インストール→
-結果表示）も SDK 抜きでテストしています。フローが実行する副作用を 4 つに絞って
+結果表示）も SDK 抜きでテストしています。フローが実行する副作用を 5 つに絞って
 `IUpdaterHost`（`src/UpdaterHost.h`）というインターフェイスにまとめました。
 
 | メソッド | 本番（`Updater.cpp`） | テスト（`UpdaterFlowTests.cpp`） |
@@ -61,14 +61,15 @@
 | `RunScript` | 同梱スクリプトを `popen` で実行 | 固定の stdout を返す |
 | `Inform` / `Ask` | `gSDK->AlertInform` / `AlertQuestion` | 呼び出しを記録／既定の回答を返す |
 | `PickBuild` | VWFC のプルダウンダイアログ | 選択インデックスを返す |
+| `Restart` | `gSDK->CloseAllFilesAndQuitVectorworks` | 呼び出しを記録／依頼の可否を返す |
 
-フロー本体（`RunStableStartupCheckWith` / `RunDevStartupCheckWith`、`src/UpdaterFlow.cpp`）
+フロー本体（`RunStableUpdateCheckWith` / `RunDevUpdateCheckWith`、`src/UpdaterFlow.cpp`）
 は `IUpdaterHost&` だけに依存し、SDK ヘッダを一切 include しません。よって
 
 - **本番** は `Updater.cpp` が `gSDK` / `popen` / VWFC で実装した本物の host を渡し、
 - **テスト** は呼び出しを記録して canned な回答を返すフェイク host を渡す
 
-だけで、「更新あり→肯定→インストール成功→完了ダイアログ」「ユーザーが拒否→何もしない」
+だけで、「更新あり→肯定→インストール成功→再起動の確認」「ユーザーが拒否→何もしない」
 「インストール失敗→エラー文言」といった経路を、**実際のダイアログ文言と `do-install` の
 引数まで含めて**検証できます。
 

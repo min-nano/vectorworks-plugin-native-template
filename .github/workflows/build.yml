@@ -172,7 +172,7 @@ jobs:
       # build. The SDK-free lint workflow (lint.yml) already tidies the updater
       # logic on a plain Linux runner; this step extends the SAME .clang-tidy
       # rules to the code that only compiles against the Vectorworks SDK
-      # (ModuleMain / ExtMenu / Updater). Configuring with
+      # (ModuleMain / ExtMenu / ExtUpdateMenu / Updater). Configuring with
       # CMAKE_EXPORT_COMPILE_COMMANDS above gives clang-tidy the exact compile
       # flags for each file. This job compiles the GS_MAC branches; the Windows
       # job runs the same check for the GS_WIN branches, so together they cover
@@ -186,6 +186,7 @@ jobs:
           "$tidy" -p build --warnings-as-errors='*' \
             src/ModuleMain.cpp \
             src/Extensions/ExtMenu.cpp \
+            src/Extensions/ExtUpdateMenu.cpp \
             src/Updater.cpp \
             src/UpdaterFlow.cpp
 
@@ -456,6 +457,7 @@ jobs:
             --extra-arg=-fdelayed-template-parsing \
             src/ModuleMain.cpp \
             src/Extensions/ExtMenu.cpp \
+            src/Extensions/ExtUpdateMenu.cpp \
             src/Updater.cpp \
             src/UpdaterFlow.cpp
 

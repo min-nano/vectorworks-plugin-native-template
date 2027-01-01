@@ -1,12 +1,11 @@
 //
 //	UpdaterFlow.cpp
 //
-//	The two startup update flows, written against IUpdaterHost (UpdaterHost.h)
+//	The two update flows, written against IUpdaterHost (UpdaterHost.h)
 //	instead of the SDK. This file includes NO Vectorworks header, so it compiles
 //	and runs on a plain toolchain and is linked into both the plug-in and the
 //	unit tests. All decisions delegate to the pure helpers in UpdaterParse.h; all
-//	side effects go through the injected host. Behaviour is identical to the
-//	original inline code in Updater.cpp — only the SDK calls became host calls.
+//	side effects go through the injected host.
 //
 
 #include "UpdaterHost.h"
@@ -40,19 +39,50 @@ namespace SamplePlugin
 			errorOut = InstallErrorText(out, "インストールに失敗しました。");
 			return false;
 		}
+
+		// The check itself failed: say why (the script's own message if it gave one).
+		void InformCheckFailed(IUpdaterHost& host, const std::string& out)
+		{
+			host.Inform("更新を確認できませんでした。",
+						InstallErrorText(out, "アップデータを起動できませんでした。"));
+		}
+
+		// The new build is installed but only loads at the next start-up, so offer to
+		// restart now. "後で" needs no further notice: this dialog already said that a
+		// restart is required.
+		void OfferRestart(IUpdaterHost& host, const std::string& text, const std::string& detail)
+		{
+			if (!host.Ask(text,
+						  detail + "\n\n反映するには Vectorworks の再起動が必要です。\n"
+								   "今すぐ再起動しますか？（開いているファイルは保存を確認します）",
+						  "再起動", "後で"))
+				return;
+			if (!host.Restart())
+				host.Inform("再起動できませんでした。",
+							"更新は完了しています。手動で Vectorworks を再起動してください。");
+		}
 	} // namespace
 
-	void RunStableStartupCheckWith(IUpdaterHost& host)
+	void RunStableUpdateCheckWith(IUpdaterHost& host)
 	{
 		std::string out;
-		if (!host.RunScript({"q-stable"}, out))
-			return; // script missing -> stay silent
+		if (!host.RunScript({"q-stable"}, out) || !ValueOf(out, "error").empty())
+		{
+			InformCheckFailed(host, out);
+			return;
+		}
 
-		// Offline / incomplete / already-current all come back as
-		// offerUpdate == false (see EvaluateStable).
 		StableStatus const st = EvaluateStable(out);
 		if (!st.offerUpdate)
+		{
+			// Without an error line this is either an up-to-date install or output
+			// that is missing a field (see EvaluateStable).
+			if (st.latest.empty() || st.url.empty())
+				host.Inform("更新を確認できませんでした。", "リリースの情報が不完全です。");
+			else
+				host.Inform("最新の安定版です。", "インストール済み: " + st.installed);
 			return;
+		}
 
 		std::string const shownInstalled = st.installed.empty() ? "none" : st.installed;
 		if (!host.Ask("新しい安定版ビルドがあります。今すぐインストールしますか？",
@@ -62,41 +92,51 @@ namespace SamplePlugin
 
 		std::string err;
 		if (Install(host, st.url, "SamplePlugin", err))
-			host.Inform("SamplePlugin を更新しました。",
-						"反映するには Vectorworks を再起動してください。");
+			OfferRestart(host, "SamplePlugin を更新しました。", "build: " + st.latest);
 		else
 			host.Inform("更新に失敗しました。", err);
 	}
 
-	void RunDevStartupCheckWith(IUpdaterHost& host, const std::string& runningBranch,
-								const std::string& runningCommit)
+	void RunDevUpdateCheckWith(IUpdaterHost& host, const std::string& runningBranch,
+							   const std::string& runningCommit)
 	{
 		std::string out;
-		if (!host.RunScript({"q-dev"}, out) || !ValueOf(out, "error").empty())
-			// Offline / transient: don't block start-up — carry on with the
-			// currently loaded build.
+		// The script always prints installed= when it ran; without it nothing was
+		// checked (e.g. PowerShell blocked by policy), which must not read as "no builds".
+		if (!host.RunScript({"q-dev"}, out) || !ValueOf(out, "error").empty() ||
+			ValueOf(out, "installed").empty())
+		{
+			InformCheckFailed(host, out);
 			return;
+		}
 
-		// Candidates to switch TO: every prerelease except the running build.
-		std::vector<DevBuild> others = DevSwitchCandidates(out, runningCommit);
+		// Judged by what is on disk, so that after postponing a restart the user can
+		// still go back to the running build (see ResolveCurrentDevBuild).
+		DevBuild const current = ResolveCurrentDevBuild(out, runningBranch, runningCommit);
+
+		// Candidates to switch TO: every prerelease except the current build.
+		std::vector<DevBuild> others = DevSwitchCandidates(out, current.commit);
 
 		// Nothing to choose between: no prereleases exist, or the only ones are
-		// the running build itself. The picker would show a single "keep current"
-		// row and nothing else, so don't bother the user — carry on with the
-		// loaded build.
+		// the current build itself. The picker would show a single "keep current"
+		// row, so just say so.
 		if (others.empty())
+		{
+			host.Inform("切り替えられる開発版ビルドはありません。",
+						"現在: " + current.name + " (" + current.commit + ")");
 			return;
+		}
 
-		// One drop-down listing everything: entry 0 is the installed build,
-		// entries 1.. are the other branches' prereleases.
+		// One drop-down listing everything: entry 0 is the current build,
+		// entries 1.. are the other prereleases.
 		std::vector<std::string> items;
-		items.push_back("現在: " + runningBranch + " (" + runningCommit + ") ― インストール済み");
+		items.push_back("現在: " + current.name + " (" + current.commit + ") ― インストール済み");
 		for (const DevBuild& b : others)
 			items.push_back(b.name + "  (" + b.commit + ")");
 
 		int const sel = host.PickBuild(items, /*initialSel*/ 0);
 		if (sel < 0)
-			return; // cancelled -> keep the loaded build
+			return; // cancelled -> keep the installed build
 
 		// Map the selection back to a candidate (entry 0 or an out-of-range value
 		// both mean "keep the installed build"). See ResolveDevSelection.
@@ -105,13 +145,10 @@ namespace SamplePlugin
 			return;
 		const DevBuild& pick = others[static_cast<std::size_t>(idx)];
 
-		// A different build was chosen: install it (restart to load).
 		std::string err;
 		if (Install(host, pick.url, "SamplePluginDev", err))
-			host.Inform("開発版ビルドをインストールしました。",
-						"反映するには Vectorworks を再起動してください。\n"
-						"branch: " +
-							pick.name + "\ncommit: " + pick.commit);
+			OfferRestart(host, "開発版ビルドをインストールしました。",
+						 "branch: " + pick.name + "\ncommit: " + pick.commit);
 		else
 			host.Inform("インストールに失敗しました。", err);
 	}

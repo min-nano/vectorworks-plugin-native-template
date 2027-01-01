@@ -166,8 +166,12 @@ if(VW_BUILD_PLUGIN)
 			CACHE STRING "Git branch this build came from")
 	endif()
 
-	set(VW_COMMON_SOURCES src/ModuleMain.cpp src/Extensions/ExtMenu.cpp src/Updater.cpp
-						  src/UpdaterFlow.cpp)
+	set(VW_COMMON_SOURCES
+		src/ModuleMain.cpp
+		src/Extensions/ExtMenu.cpp
+		src/Extensions/ExtUpdateMenu.cpp
+		src/Updater.cpp
+		src/UpdaterFlow.cpp)
 
 	# add_vw_plugin(<target> <output-name> <bundle-id> <channel> [DEV])
 	#

@@ -9,33 +9,25 @@
 //	its q-stable / q-dev / do-install modes), while every user-facing dialog is
 //	shown by the plug-in itself. So nobody has to open a terminal.
 //
-//	  * The STABLE plug-in checks for a newer build at Vectorworks start-up:
-//	    RunStableStartupCheck() — silent when already current, otherwise asks
-//	    (native yes/no) whether to install.
-//	  * The DEV plug-in lets the user pick which branch's build to use, also at
-//	    Vectorworks start-up: RunDevStartupCheck() — installs the chosen build
-//	    only if it differs from the one already installed. Doing this at start-up
-//	    (rather than each time the command runs) matters because a plug-in may
-//	    re-invoke its own command programmatically, and the build in use can only
-//	    change at start-up anyway — so the picker belongs where the build is
-//	    actually loaded, not on every command run.
+//	The check runs from the "check for updates" menu command only
+//	(Extensions/ExtUpdateMenu.cpp), never at start-up. What it does depends on the
+//	channel:
+//	  * STABLE: compare the installed build with the latest published one and, if a
+//	    newer one exists, ask (native yes/no) whether to install it.
+//	  * DEV: let the user pick which branch's build to use and install it.
+//	After an install it offers to restart Vectorworks, because a compiled plug-in is
+//	only loaded at start-up. Vectorworks restarts itself
+//	(gSDK->CloseAllFilesAndQuitVectorworks), which only works while it is fully
+//	running: requested while plug-ins were still loading, it failed with an error
+//	about reading support files (seen in a plug-in derived from this template). Do
+//	not call this from plugin_module_main.
 //
 
 #pragma once
 
 namespace SamplePlugin
 {
-	// Stable plug-in only. At Vectorworks start-up, compare the installed stable
-	// build with the latest published one; if a newer one exists, ask (native
-	// dialog) whether to install it. Silent when already current or on a network
-	// error. Runs only once per session.
-	void RunStableStartupCheck();
-
-	// Dev plug-in only. At Vectorworks start-up, ask (native dialogs) which build
-	// to use: the currently installed one, or another branch's prerelease. If a
-	// different build is chosen it is installed (restart to load it); otherwise
-	// nothing happens and start-up continues. The picker is skipped entirely when
-	// there is nothing to choose between — no prereleases exist, or the only one
-	// is the running build. Silent on a network error. Runs only once per session.
-	void RunDevStartupCheck();
+	// Check for updates for this build's channel, reporting every outcome in a
+	// native dialog.
+	void RunUpdateCheck();
 } // namespace SamplePlugin

@@ -3,10 +3,10 @@
 ```
 CMakeLists.txt              macOS / Windows 両対応の CMake ビルド
 src/
-  ModuleMain.cpp            モジュールのエントリポイント。拡張機能を登録し、
-                            起動時にアップデート確認を仕掛ける（stable は新しい
-                            安定版確認、dev はブランチ選択）
+  ModuleMain.cpp            モジュールのエントリポイント。拡張機能を登録する
   Extensions/ExtMenu.{h,cpp}  アラートを表示するメニューコマンド
+  Extensions/ExtUpdateMenu.{h,cpp}  更新を確認するメニューコマンド（stable は新しい
+                            安定版の確認、dev はブランチの選択）
   Updater.{h,cpp}           同梱した更新スクリプトを起動してアップデートを駆動する
                             （macOS: vw-update.sh / Windows: vw-update.ps1）
   BuildConfig.h             stable / dev の識別切り替えスイッチ（VW_DEV_BUILD）
@@ -58,7 +58,7 @@ tools/requirements.txt      pip で入れる検査のツールの版とハッシ
 
 出力名・`.vwr` 識別子・VCOM ユニバーサル名・拡張機能 UUID がそれぞれ別々なので、
 両方を同時にインストールしてロードできます — stable は通常利用に、dev は作業中の
-ブランチを試すために使えます。各プラグインのメニューコマンドは、アラート内に自分の
+ブランチを試すために使えます。各プラグインの「起動確認」コマンドは、アラート内に自分の
 チャンネルとビルドコミットを表示します。そのコミットは、判別できるよう各ビルドに
 刻まれます（macOS はバンドルの `Info.plist` の `VWBuildChannel` / `VWBuildCommit`、
 Windows は `.vlb` の隣の `<name>.commit` ファイル）。アップデータはこれを読んで何が
