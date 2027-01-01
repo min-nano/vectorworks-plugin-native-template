@@ -113,7 +113,7 @@ if have cmake-format; then
 		report "cmake-format"
 	fi
 else
-	skip "cmake-format" "pip install cmakelang pyyaml"
+	skip "cmake-format" "pip install --require-hashes -r tools/requirements.txt"
 fi
 
 if have cmake-lint; then
@@ -121,7 +121,7 @@ if have cmake-lint; then
 	cmake-lint "${CMAKE_FILES[@]}"
 	report "cmake-lint"
 else
-	skip "cmake-lint" "pip install cmakelang pyyaml"
+	skip "cmake-lint" "pip install --require-hashes -r tools/requirements.txt"
 fi
 
 # ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@ if have yamllint; then
 	yamllint --strict .
 	report "yamllint"
 else
-	skip "yamllint" "pip install yamllint"
+	skip "yamllint" "pip install --require-hashes -r tools/requirements.txt"
 fi
 
 # ---------------------------------------------------------------------------

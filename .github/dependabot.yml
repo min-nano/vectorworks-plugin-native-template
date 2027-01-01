@@ -1,8 +1,9 @@
 # Dependabot configuration
 # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 #
-# This is a C++/CMake plugin template. The only dependency ecosystem that
-# Dependabot can manage here is the GitHub Actions used in the workflows.
+# This is a C++/CMake plugin template. Dependabot can manage the GitHub Actions
+# used in the workflows and the pip lint tools (tools/requirements.txt, where it
+# updates the hashes together with the versions).
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -16,5 +17,17 @@ updates:
       - "github-actions"
     groups:
       github-actions:
+        patterns:
+          - "*"
+  - package-ecosystem: "pip"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "dependencies"
+    groups:
+      lint-tools:
         patterns:
           - "*"

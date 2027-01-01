@@ -34,6 +34,7 @@ docs/                       README から分けた説明（ビルド・インス
 .cmake-format.yaml          CMake の整形（cmake-format）＋ lint（cmake-lint）設定
 .yamllint.yaml              YAML の構造スタイル（yamllint）設定
 PSScriptAnalyzerSettings.psd1  PowerShell 静的解析（PSScriptAnalyzer）のルール設定
+tools/requirements.txt      pip で入れる検査のツールの版とハッシュ（lint.yml が照合する）
 .editorconfig              エディタ側のインデント／改行／文字コード規則
 .editorconfig-checker.json  上記を CI で強制する editorconfig-checker の設定
 .github/workflows/build.yml CI: macOS（Apple Silicon）と Windows でビルドする
