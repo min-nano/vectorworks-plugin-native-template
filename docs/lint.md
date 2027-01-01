@@ -45,9 +45,12 @@ C/C++ を対象とするジョブ:
   対象規則は `.editorconfig`、実行する検査と除外は `.editorconfig-checker.json`
   で設定します。インデントは各フォーマッタ（clang-format / cmake-format）が
   タブ＋スペース整列で管理するため、この検査ではあえて無効化しています。
+  **PowerShell のスクリプト（`*.ps1`）だけは BOM 付きの UTF-8** です。Windows に標準で入っている
+  PowerShell 5.1 は BOM の無いファイルをシステムの ANSI コードページ（日本語の Windows なら
+  Shift_JIS）で読むので、日本語の文字が化け、構文エラーになることもあるためです。
 
 **SDK 依存コードの静的解析（`build.yml`）** — 同じ `.clang-tidy` ルールを、SDK が
-ないとコンパイルできないプラグイン本体（`ModuleMain.cpp` / `Extensions/ExtMenu.cpp`
+ないとコンパイルできないプラグイン本体（`ModuleMain.cpp` / `Extensions/Ext*Menu.cpp`
 / `Updater.cpp`）にも適用します。ビルドジョブは SDK を用意するので、**ビルド直前**に
 clang-tidy を走らせて全ソースを網羅します。
 

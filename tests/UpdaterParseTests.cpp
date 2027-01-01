@@ -482,6 +482,23 @@ TEST(install_error_text_falls_back_when_no_error)
 	CHECK_EQ(InstallErrorText("", "fallback"), "fallback");
 }
 
+TEST(resolve_current_dev_build_falls_back_to_the_running_build)
+{
+	for (const char* out : {"", "installed=none\n", "installed=unknown\n", "installed=run1234\n"})
+	{
+		DevBuild const b = ResolveCurrentDevBuild(out, "main", "run1234");
+		CHECK_EQ(b.name, "main");
+		CHECK_EQ(b.commit, "run1234");
+	}
+}
+
+TEST(resolve_current_dev_build_without_its_prerelease)
+{
+	DevBuild const b = ResolveCurrentDevBuild("installed=abc1234\n", "main", "run1234");
+	CHECK_EQ(b.name, "?");
+	CHECK_EQ(b.commit, "abc1234");
+}
+
 // ---------------------------------------------------------------------------
 
 TEST_MAIN();

@@ -1,4 +1,4 @@
-<#
+﻿<#
     vw-update.ps1 — download the latest CI build of the SamplePlugin Vectorworks
     plug-in and install it into your Vectorworks 2026 Plug-Ins folder (Windows).
 

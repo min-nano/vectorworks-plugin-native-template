@@ -20,11 +20,13 @@
 // Dev plug-in identity.
 #	define PLUGIN_VWR_ID "SamplePluginDev"
 #	define PLUGIN_UNIVERSAL_NAME "CExtMenuSample_SamplePluginDev"
+#	define PLUGIN_UPDATE_UNIVERSAL_NAME "CExtMenuSampleUpdate_SamplePluginDev"
 #	define PLUGIN_DISPLAY_NAME "SamplePlugin (Dev)"
 #else
 // Stable plug-in identity.
 #	define PLUGIN_VWR_ID "SamplePlugin"
 #	define PLUGIN_UNIVERSAL_NAME "CExtMenuSample_SamplePlugin"
+#	define PLUGIN_UPDATE_UNIVERSAL_NAME "CExtMenuSampleUpdate_SamplePlugin"
 #	define PLUGIN_DISPLAY_NAME "SamplePlugin"
 #endif
 

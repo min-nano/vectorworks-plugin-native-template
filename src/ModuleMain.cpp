@@ -9,7 +9,7 @@
 #include "PluginPrefix.h"
 #include "BuildConfig.h"
 #include "Extensions/ExtMenu.h"
-#include "Updater.h"
+#include "Extensions/ExtUpdateMenu.h"
 
 // Identifier used by Vectorworks to locate this plug-in's resources (.vwr) at
 // run time. Must match the base name of the packaged .vwr ("SamplePlugin.vwr"
@@ -41,32 +41,20 @@ extern "C" Sint32 GS_EXTERNAL_ENTRY plugin_module_main(Sint32 action, void* modu
 	// Initialize the VCOM (Vectorworks Component Object Model) mechanism.
 	::GS_InitializeVCOM(cbp);
 
-	// At Vectorworks start-up, offer to change the build in use. This runs when
-	// Vectorworks loads the module (which it does at start-up to build the
-	// workspace) and each check is guarded so it fires only once per session. The
-	// network request is time-bounded (see vw-update.sh) so it can't hang start-up.
-	// Start-up is the right place because a compiled plug-in can only be swapped in
-	// at load time, and because a plug-in may re-invoke its own command
-	// programmatically — so the check must not live on the command path.
-#ifndef VW_DEV_BUILD
-	// Stable plug-in: check for a newer stable build and, if one exists, ask (with
-	// a native Vectorworks dialog) whether to install it. Silent when already
-	// current or offline.
-	SamplePlugin::RunStableStartupCheck();
-#else
-	// Dev plug-in: let the user pick which branch's build to use — keep the
-	// installed one, or switch to another branch's prerelease (installed on
-	// choosing, then restart to load). Silent on a network error.
-	SamplePlugin::RunDevStartupCheck();
-#endif
+	// No update check here. It runs from the "check for updates" menu command only
+	// (Extensions/ExtUpdateMenu.cpp): a network request at start-up would make every
+	// launch wait, and asking Vectorworks to restart itself only works once it is
+	// fully running (see docs/auto-update.md).
 
 	Sint32 reply = 0L;
 
 	using namespace VWFC::PluginSupport;
 
-	// Register our single menu command extension.
+	// Register the menu commands: the sample command and "check for updates".
 	REGISTER_Extension<SamplePlugin::CExtMenuSample>(GROUPID_ExtensionMenu, action, moduleInfo, iid,
 													 inOutInterface, cbp, reply);
+	REGISTER_Extension<SamplePlugin::CExtMenuSampleUpdate>(
+		GROUPID_ExtensionMenu, action, moduleInfo, iid, inOutInterface, cbp, reply);
 
 	return reply;
 }

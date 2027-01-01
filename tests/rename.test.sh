@@ -62,7 +62,7 @@ git -C "$REPO_ROOT" ls-files -z --cached --others --exclude-standard |
 cd "$WORK/repo" || exit 1
 git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm init
 
-old_uuids="$(grep -o 'UUID: [0-9a-f-]*' src/Extensions/ExtMenu.cpp | sort)"
+old_uuids="$(grep -ho 'UUID: [0-9a-f-]*' src/Extensions/Ext*Menu.cpp | sort)"
 
 python3 scripts/rename.py MyTool com.example.vectorworks.MyTool me/vectorworks-my-tool \
 	--category "My Tool" >"$WORK/out" 2>&1
@@ -88,14 +88,14 @@ check ".vwstrings keeps its BOM" \
 grep -q $'\r' <<<"$stable_strings"
 ok ".vwstrings keeps CRLF" $?
 
-new_uuids="$(grep -o 'UUID: [0-9a-f-]*' src/Extensions/ExtMenu.cpp | sort)"
-check "two UUIDs" [ "$(sort -u <<<"$new_uuids" | wc -l)" -eq 2 ]
+new_uuids="$(grep -ho 'UUID: [0-9a-f-]*' src/Extensions/Ext*Menu.cpp | sort)"
+check "four UUIDs" [ "$(sort -u <<<"$new_uuids" | wc -l)" -eq 4 ]
 check "UUIDs are new" [ -z "$(comm -12 <(printf '%s\n' "$old_uuids") <(printf '%s\n' "$new_uuids"))" ]
 
 # コメントの UUID と IMPLEMENT_VWMenuExtension の値が同じものであること。
 mismatch="$(python3 - <<'PY'
-import re
-text = open("src/Extensions/ExtMenu.cpp").read()
+import glob, re
+text = "".join(open(p).read() for p in sorted(glob.glob("src/Extensions/Ext*Menu.cpp")))
 for m in re.finditer(r"// UUID: ([0-9a-f-]{36}).*?/\*UUID\*/ ([^)]*)\)", text, re.S):
 	hexes = "".join(v.strip()[2:] for v in m.group(2).split(","))
 	if hexes != m.group(1).replace("-", ""):
@@ -109,6 +109,9 @@ grep -q '"com.example.vectorworks.MyTool" "stable"' CMakeLists.txt &&
 ok "bundle ids" $?
 grep -q '"CExtMenuMyTool_MyToolDev"' src/BuildConfig.h && grep -q '"CExtMenuMyTool_MyTool"' src/BuildConfig.h
 ok "universal names" $?
+grep -q '"CExtMenuMyToolUpdate_MyToolDev"' src/BuildConfig.h &&
+	grep -q '"CExtMenuMyToolUpdate_MyTool"' src/BuildConfig.h
+ok "universal names of the update command" $?
 grep -q 'me/vectorworks-my-tool' scripts/vw-update.sh && grep -q 'me/vectorworks-my-tool' scripts/vw-update.ps1 &&
 	grep -q 'me/vectorworks-my-tool' scripts/ci-common.sh
 ok "updater repository" $?

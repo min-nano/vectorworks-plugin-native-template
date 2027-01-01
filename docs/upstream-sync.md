@@ -50,6 +50,10 @@
 
 - **pip で入れる検査のツールの版とハッシュを固定し、`--require-hashes` で照合する**
   （CLI #209。`tools/requirements.txt`。Dependabot の pip の対象にも加えた）。
+- **起動時に更新を確認せず、メニューコマンド「アップデータを確認」だけで行う**（homeskz M23 #108）。
+  インストールの後に「再起動」を尋ね、SDK（`CloseAllFilesAndQuitVectorworks`）へ依頼する（homeskz #48）。
+- **PowerShell のスクリプトを BOM 付きの UTF-8 にする**（homeskz #228）。1 回目に未決としていた方針は、
+  homeskz で BOM 付きに決まった。
 - CodeQL の既定のセットアップへの移行（homeskz #249）・ライセンス・署名の説明は、本台帳とは別に
   既に取り込んである（#51・#45・#50）。
 - SDK リファレンスの `Findings/` に、テンプレートのコードが依っている挙動（プラグインの読み込み・
@@ -63,23 +67,12 @@
 
 ### A. アップデータの改良（実機確認が要る）
 
-1. **起動時に更新を確認しない。** 確認はメニューコマンド（「アップデータを確認」）の入口だけで
-   行う。再起動を SDK（`CloseAllFilesAndQuitVectorworks`）に頼めるのは、Vectorworks が完全に
-   動いている最中だけであるため（homeskz M23 #108、`docs/development/auto-update/when-to-check.md`・
-   `restart.md`）。テンプレートは現在 `plugin_module_main` から確認している。
-2. **更新の後に「再起動」ボタンを出す**（homeskz #48）。
-3. **GitHub を読むときはトークンを付ける**（`scripts/vw-token.{sh,ps1}`。認証なしは IP ごとに
+1. **GitHub を読むときはトークンを付ける**（`scripts/vw-token.{sh,ps1}`。認証なしは IP ごとに
    1 時間 60 回。homeskz M27 #115）。失敗したら HTTP の番号・curl の終了コード・API 制限が
    いつ戻るかを出す。
-4. **アセット名を決め打ちにしない**（厳密な名前が無ければ拡張子で探し直す。名前を変えた瞬間に
+2. **アセット名を決め打ちにしない**（厳密な名前が無ければ拡張子で探し直す。名前を変えた瞬間に
    古いアップデータの経路が切れるのを防ぐ）。
-5. **PowerShell のスクリプトを BOM 付きの UTF-8 にする**（homeskz #228）。Windows PowerShell 5.1 は
-   BOM の無いファイルをシステムの ANSI コードページ（日本語の Windows なら Shift_JIS）で読むので、
-   日本語の文字列が化け、構文エラーにもなる（homeskz の `vw-install.ps1` で実際に起きた）。
-   `.editorconfig` の `[*.ps1]` を `charset = utf-8-bom` にし、`PSScriptAnalyzerSettings.psd1` の
-   `PSUseBOMForUnicodeEncodedFile` の除外も外す。1 回目に未決としていた方針は、homeskz で
-   BOM 付きに決まり、実機でも確認された。
-6. dev の更新で別のブランチのビルドへ乗り換えられるようにする（homeskz #114。テンプレートには
+3. dev の更新で別のブランチのビルドへ乗り換えられるようにする（homeskz #114。テンプレートには
    選択のダイアログがあるので、差分を確かめてから）。
 
 ### B. 配布の形（実機確認が要る・設計の変更を含む）
@@ -87,7 +80,7 @@
 1. **配置をリリース側のインストーラへ移す**（`scripts/vw-install.{sh,ps1}`。zip の直下にあるもの
    をそのまま置く。同梱スクリプトは常にインストール済みの古い版が走るため。homeskz M22 #105・
    M22.1 #107）。アンインストーラ（`scripts/vw-uninstall.*`）も。消してよい相手を名指しで限定し、
-   回帰テストで押さえる。`.ps1` は BOM 付きにする（A-5）。
+   回帰テストで押さえる。`.ps1` は BOM 付きにする（`.editorconfig` が検査する）。
 2. **リリースを 1 つのプラグインにまとめ、stable と dev をタグで区別する**（homeskz #226。
    `scripts/dev-tag.sh`。push ごとに新しいタグ）。テンプレートの「共存できる 2 つのプラグイン」を
    改める変更なので、README の説明もまとめて直す。main のタグは、CLI の作り（直下の `VERSION` を

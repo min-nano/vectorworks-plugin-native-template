@@ -323,7 +323,7 @@ namespace
 	EVENT_DISPATCH_MAP_END;
 
 	// -----------------------------------------------------------------------
-	// The concrete host the plug-in uses at run time. It implements the four
+	// The concrete host the plug-in uses at run time. It implements the five
 	// IUpdaterHost seams the SDK-independent flows (UpdaterFlow.cpp) call, in
 	// terms of the real Vectorworks SDK dialogs, the bundled script, and the
 	// VWFC picker above. Swapping a fake in for this interface is what lets those
@@ -374,41 +374,33 @@ namespace
 				return -1; // cancelled -> keep the loaded build
 			return dlg.GetSelection();
 		}
+
+		// Ask Vectorworks itself to quit and start again; open documents get the
+		// usual save prompt. Only valid while Vectorworks is fully running, which
+		// the menu command guarantees (see Updater.h).
+		bool Restart() override
+		{
+			if (gSDK == nullptr)
+				return false;
+			gSDK->CloseAllFilesAndQuitVectorworks(/*bAskForSave*/ true, /*bRestart*/ true);
+			return true;
+		}
 	};
 } // namespace
 
 namespace SamplePlugin
 {
-	// The public entry points are thin: they enforce "run once per session" and
-	// wire the real host + compiled-in build identity into the SDK-independent
-	// flows (UpdaterFlow.cpp), which hold the actual logic (and the tests).
-
-	void RunStableStartupCheck()
+	// Thin: wire the real host + compiled-in build identity into the
+	// SDK-independent flows (UpdaterFlow.cpp), which hold the logic (and the tests).
+	void RunUpdateCheck()
 	{
-		// plugin_module_main can be called more than once per session; only do
-		// the check the first time.
-		static bool sDone = false;
-		if (sDone)
-			return;
-		sDone = true;
-
 		CVectorworksUpdaterHost host;
-		RunStableStartupCheckWith(host);
-	}
-
-	void RunDevStartupCheck()
-	{
-		// plugin_module_main can be called more than once per session; only offer
-		// the picker the first time (mirrors RunStableStartupCheck).
-		static bool sDone = false;
-		if (sDone)
-			return;
-		sDone = true;
-
-		// The build that is actually loaded and running right now is compiled in
-		// (VW_BUILD_BRANCH/VERSION), so it is unambiguous even if a different
-		// build is staged on disk.
-		CVectorworksUpdaterHost host;
-		RunDevStartupCheckWith(host, VW_BUILD_BRANCH, VW_BUILD_VERSION);
+#ifdef VW_DEV_BUILD
+		// The running build's identity is compiled in; the flow compares it with what
+		// is installed on disk.
+		RunDevUpdateCheckWith(host, VW_BUILD_BRANCH, VW_BUILD_VERSION);
+#else
+		RunStableUpdateCheckWith(host);
+#endif
 	}
 } // namespace SamplePlugin

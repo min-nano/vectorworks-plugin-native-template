@@ -11,8 +11,8 @@
 - 出力名・.vwr の識別子・C++ の名前空間 `SamplePlugin` → `<名前>`（dev は `<名前>Dev`）
 - バンドル ID `com.example.vectorworks.SamplePlugin(Dev)` → `<バンドル ID>`（dev は末尾に `Dev`）
 - クラス `CExtMenuSample` / `CSampleMenu_EventSink` → `CExtMenu<名前>` / `C<名前>Menu_EventSink`
-  （VCOM ユニバーサル名はこれらから作られるので一緒に変わる）
-- 拡張機能の UUID（stable / dev 各 1 個）→ 新しく生成した UUID
+  （VCOM ユニバーサル名と、更新のコマンドのクラス `CExtMenuSampleUpdate` なども一緒に変わる）
+- 拡張機能の UUID（メニューコマンドごとに stable / dev 各 1 個）→ 新しく生成した UUID
 - メニューカテゴリ `Sample` / `Sample (Dev)` → `<カテゴリ>` / `<カテゴリ> (Dev)`（既定は `<名前>`）
 - アップデータが見るリポジトリ（`VW_REPO` の既定値）→ `<owner/repo>`
 - `resources/` の `SamplePlugin*.vwr` フォルダと `.vwstrings` の名前
@@ -50,7 +50,7 @@ SKIP = {
 # 変えない（テンプレートの説明として正しいため）。
 REPO_FILES = {"scripts/vw-update.sh", "scripts/vw-update.ps1", "scripts/ci-common.sh"}
 
-UUID_FILE = "src/Extensions/ExtMenu.cpp"
+UUID_FILES = {"src/Extensions/ExtMenu.cpp", "src/Extensions/ExtUpdateMenu.cpp"}
 
 
 def parse_args(argv):
@@ -89,7 +89,7 @@ def replace_text(text, args):
 	return text.replace(PLACEHOLDER, args.name)
 
 
-def replace_uuids(text):
+def replace_uuids(path, text):
 	# `// UUID: <uuid>` の行と、その直後の IMPLEMENT_VWMenuExtension の 11 個の値を、同じ新しい
 	# UUID で置き換える（コメントと値が食い違わないように、組で書き換える）。
 	pattern = re.compile(
@@ -107,7 +107,7 @@ def replace_uuids(text):
 
 	text, count = pattern.subn(fresh, text)
 	if count != 2:
-		raise SystemExit("rename: {} の UUID が 2 つ見つからない（{} 個）".format(UUID_FILE, count))
+		raise SystemExit("rename: {} の UUID が 2 つ見つからない（{} 個）".format(path, count))
 	return text
 
 
@@ -132,8 +132,8 @@ def rewrite(path, args):
 		new = replace_text(text, args)
 		if path in REPO_FILES:
 			new = new.replace(TEMPLATE_REPO, args.repo)
-		if path == UUID_FILE:
-			new = replace_uuids(new)
+		if path in UUID_FILES:
+			new = replace_uuids(path, new)
 		encoded = new.encode("utf-8")
 	if encoded == data:
 		return False
@@ -167,8 +167,9 @@ def rename_paths(files, args):
 
 def main(argv):
 	args = parse_args(argv)
-	if not os.path.isfile(UUID_FILE):
-		raise SystemExit("rename: リポジトリの直下で実行する（{} が無い）".format(UUID_FILE))
+	missing = sorted(p for p in UUID_FILES if not os.path.isfile(p))
+	if missing:
+		raise SystemExit("rename: リポジトリの直下で実行する（{} が無い）".format(missing[0]))
 	files = [p for p in tracked_files() if p not in SKIP and os.path.isfile(p)]
 	if not any(PLACEHOLDER in p for p in files) and not any(
 		PLACEHOLDER.encode() in open(p, "rb").read() for p in files

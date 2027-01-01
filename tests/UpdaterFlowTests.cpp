@@ -1,8 +1,8 @@
 //
 //	UpdaterFlowTests.cpp
 //
-//	Tests for the update FLOWS (src/UpdaterFlow.cpp): RunStableStartupCheckWith
-//	and RunDevStartupCheckWith. They are driven through a FAKE IUpdaterHost that
+//	Tests for the update FLOWS (src/UpdaterFlow.cpp): RunStableUpdateCheckWith
+//	and RunDevUpdateCheckWith. They are driven through a FAKE IUpdaterHost that
 //	records every call and returns canned answers, so the entire flow — each
 //	branch and the exact dialog wording — is exercised WITHOUT the Vectorworks
 //	SDK. This is still a unit test: the flow is the unit, the fake host is a test
@@ -32,14 +32,19 @@ namespace
 		bool qStableStarts = true;
 		bool qDevStarts = true;
 		bool doInstallStarts = true;
-		bool askAnswer = true; // what Ask returns
-		int pickAnswer = 0;	   // what PickBuild returns
+		bool askAnswer = true;		  // what Ask returns
+		int pickAnswer = 0;			  // what PickBuild returns
+		bool restartAnswer = true;	  // what Restart returns (false -> could not be requested)
+		bool restartAskAnswer = true; // what Ask returns for the restart question
 
 		// --- Recorded interactions ------------------------------------------
 		std::vector<std::vector<std::string>> scriptCalls;
 		std::vector<std::vector<std::string>> informs; // {text, advice}
 		int askCount = 0;
 		int pickCount = 0;
+		int restartAskCount = 0;
+		int restartCount = 0;
+		std::string restartAskText;
 		std::vector<std::string> lastPickItems;
 
 		bool RunScript(const std::vector<std::string>& args, std::string& out) override
@@ -76,9 +81,15 @@ namespace
 			informs.push_back({text, advice});
 		}
 
-		bool Ask(const std::string&, const std::string&, const std::string&,
+		bool Ask(const std::string& text, const std::string&, const std::string& okText,
 				 const std::string&) override
 		{
+			if (okText == "再起動")
+			{
+				++restartAskCount;
+				restartAskText = text;
+				return restartAskAnswer;
+			}
 			++askCount;
 			return askAnswer;
 		}
@@ -88,6 +99,12 @@ namespace
 			++pickCount;
 			lastPickItems = items;
 			return pickAnswer;
+		}
+
+		bool Restart() override
+		{
+			++restartCount;
+			return restartAnswer;
 		}
 
 		// Convenience: how many times a given mode was invoked.
@@ -114,32 +131,49 @@ namespace
 // Stable flow
 // ---------------------------------------------------------------------------
 
-TEST(stable_stays_silent_when_script_cannot_start)
+TEST(stable_reports_when_script_cannot_start)
 {
 	FakeHost h;
 	h.qStableStarts = false;
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 	CHECK_EQ(h.askCount, 0);
-	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+		CHECK_EQ(h.informs[0][1], "アップデータを起動できませんでした。");
+	}
 }
 
-TEST(stable_stays_silent_when_already_current)
+TEST(stable_reports_already_current)
 {
 	FakeHost h;
 	h.qStableOut = "installed=abc1234\n"
 				   "latest=abc1234\n"
 				   "url=https://ex.com/x.zip\n";
-	RunStableStartupCheckWith(h);
-	CHECK_EQ(h.askCount, 0); // no dialog when up to date
+	RunStableUpdateCheckWith(h);
+	CHECK_EQ(h.askCount, 0); // nothing to ask when up to date
 	CHECK_EQ(h.CountScript("do-install"), 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "最新の安定版です。");
+		CHECK_EQ(h.informs[0][1], "インストール済み: abc1234");
+	}
 }
 
-TEST(stable_stays_silent_on_error_line)
+TEST(stable_reports_the_error_line)
 {
 	FakeHost h;
 	h.qStableOut = "error=offline\n";
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 	CHECK_EQ(h.askCount, 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+		CHECK_EQ(h.informs[0][1], "offline");
+	}
 }
 
 TEST(stable_declined_does_not_install)
@@ -149,7 +183,7 @@ TEST(stable_declined_does_not_install)
 				   "latest=def5678\n"
 				   "url=https://ex.com/x.zip\n";
 	h.askAnswer = false; // user chose "後で"
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 	CHECK_EQ(h.askCount, 1);				  // was asked
 	CHECK_EQ(h.CountScript("do-install"), 0); // but nothing installed
 	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
@@ -163,7 +197,7 @@ TEST(stable_accepted_and_install_succeeds)
 				   "url=https://ex.com/SamplePlugin.zip\n";
 	h.askAnswer = true;
 	h.doInstallOut = "ok";
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 
 	CHECK_EQ(h.askCount, 1);
 	CHECK_EQ(h.CountScript("do-install"), 1);
@@ -176,9 +210,10 @@ TEST(stable_accepted_and_install_succeeds)
 		CHECK_EQ(args[2], "SamplePlugin");
 	}
 	// Reported success.
-	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
-	if (!h.informs.empty())
-		CHECK_EQ(h.informs[0][0], "SamplePlugin を更新しました。");
+	CHECK_EQ(h.restartAskCount, 1);
+	CHECK_EQ(h.restartAskText, "SamplePlugin を更新しました。");
+	CHECK_EQ(h.restartCount, 1);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
 }
 
 TEST(stable_accepted_but_install_reports_error)
@@ -189,7 +224,7 @@ TEST(stable_accepted_but_install_reports_error)
 				   "url=https://ex.com/x.zip\n";
 	h.askAnswer = true;
 	h.doInstallOut = "error=ダウンロードに失敗しました。\n";
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 
 	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
 	if (!h.informs.empty())
@@ -198,6 +233,7 @@ TEST(stable_accepted_but_install_reports_error)
 		// The script's own error message is surfaced as the advice line.
 		CHECK_EQ(h.informs[0][1], "ダウンロードに失敗しました。");
 	}
+	CHECK_EQ(h.restartAskCount, 0); // nothing installed -> no restart question
 }
 
 TEST(stable_accepted_but_installer_cannot_start)
@@ -208,7 +244,7 @@ TEST(stable_accepted_but_installer_cannot_start)
 				   "url=https://ex.com/x.zip\n";
 	h.askAnswer = true;
 	h.doInstallStarts = false; // installer could not be launched
-	RunStableStartupCheckWith(h);
+	RunStableUpdateCheckWith(h);
 
 	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
 	if (!h.informs.empty())
@@ -218,25 +254,116 @@ TEST(stable_accepted_but_installer_cannot_start)
 	}
 }
 
+TEST(stable_reports_incomplete_output)
+{
+	FakeHost h;
+	h.qStableOut = "installed=abc1234\n";
+	RunStableUpdateCheckWith(h);
+	CHECK_EQ(h.askCount, 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+		CHECK_EQ(h.informs[0][1], "リリースの情報が不完全です。");
+	}
+}
+
+TEST(restart_declined_does_nothing_more)
+{
+	FakeHost h;
+	h.qStableOut = "installed=abc1234\n"
+				   "latest=def5678\n"
+				   "url=https://ex.com/x.zip\n";
+	h.doInstallOut = "ok";
+	h.restartAskAnswer = false; // "後で"
+	RunStableUpdateCheckWith(h);
+	CHECK_EQ(h.restartAskCount, 1);
+	CHECK_EQ(h.restartCount, 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
+}
+
+TEST(restart_that_cannot_be_requested_is_reported)
+{
+	FakeHost h;
+	h.qStableOut = "installed=abc1234\n"
+				   "latest=def5678\n"
+				   "url=https://ex.com/x.zip\n";
+	h.doInstallOut = "ok";
+	h.restartAnswer = false;
+	RunStableUpdateCheckWith(h);
+	CHECK_EQ(h.restartCount, 1);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "再起動できませんでした。");
+		CHECK_EQ(h.informs[0][1],
+				 "更新は完了しています。手動で Vectorworks を再起動してください。");
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Dev flow
 // ---------------------------------------------------------------------------
 
-TEST(dev_stays_silent_when_script_cannot_start)
+TEST(dev_reports_when_script_cannot_start)
 {
 	FakeHost h;
 	h.qDevStarts = false;
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.pickCount, 0);
 	CHECK_EQ(h.CountScript("do-install"), 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+		CHECK_EQ(h.informs[0][1], "アップデータを起動できませんでした。");
+	}
 }
 
-TEST(dev_stays_silent_on_error_line)
+TEST(dev_reports_the_error_line)
 {
 	FakeHost h;
 	h.qDevOut = "error=リリース一覧を取得できませんでした。\n";
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.pickCount, 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+		CHECK_EQ(h.informs[0][1], "リリース一覧を取得できませんでした。");
+	}
+}
+
+TEST(dev_reports_empty_output_as_a_failed_check)
+{
+	FakeHost h; // the script "ran" but printed nothing
+	RunDevUpdateCheckWith(h, "main", "run1234");
+	CHECK_EQ(h.pickCount, 0);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+		CHECK_EQ(h.informs[0][0], "更新を確認できませんでした。");
+}
+
+TEST(dev_can_return_to_the_running_build_after_postponing_a_restart)
+{
+	FakeHost h;
+	// feature/x is installed on disk, but the old build is still running.
+	h.qDevOut = "installed=aaa1111\n"
+				"build\trun1234\tfeature/old\thttps://ex.com/old.zip\n"
+				"build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
+	h.pickAnswer = 1;
+	h.doInstallOut = "ok";
+	RunDevUpdateCheckWith(h, "feature/old", "run1234");
+	CHECK_EQ(static_cast<std::size_t>(h.lastPickItems.size()), static_cast<std::size_t>(2));
+	if (h.lastPickItems.size() == 2)
+	{
+		CHECK_EQ(h.lastPickItems[0], "現在: feature/x (aaa1111) ― インストール済み");
+		CHECK_EQ(h.lastPickItems[1], "feature/old  (run1234)");
+	}
+	std::vector<std::string> const args = h.DoInstallArgs();
+	CHECK_EQ(static_cast<std::size_t>(args.size()), static_cast<std::size_t>(3));
+	if (args.size() == 3)
+		CHECK_EQ(args[1], "https://ex.com/old.zip");
 }
 
 TEST(dev_skips_picker_when_no_prereleases_exist)
@@ -244,10 +371,15 @@ TEST(dev_skips_picker_when_no_prereleases_exist)
 	FakeHost h;
 	// The script returned no build rows at all.
 	h.qDevOut = "installed=run1234\n";
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.pickCount, 0); // nothing to choose -> no dialog
 	CHECK_EQ(h.CountScript("do-install"), 0);
-	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "切り替えられる開発版ビルドはありません。");
+		CHECK_EQ(h.informs[0][1], "現在: main (run1234)");
+	}
 }
 
 TEST(dev_skips_picker_when_only_prerelease_is_the_running_build)
@@ -256,10 +388,15 @@ TEST(dev_skips_picker_when_only_prerelease_is_the_running_build)
 	// The only prerelease is the build already loaded (same commit).
 	h.qDevOut = "installed=run1234\n"
 				"build\trun1234\tmain\thttps://ex.com/main.zip\n";
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.pickCount, 0); // no alternative build -> no dialog
 	CHECK_EQ(h.CountScript("do-install"), 0);
-	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
+	if (!h.informs.empty())
+	{
+		CHECK_EQ(h.informs[0][0], "切り替えられる開発版ビルドはありません。");
+		CHECK_EQ(h.informs[0][1], "現在: main (run1234)");
+	}
 }
 
 TEST(dev_picker_lists_current_first_then_other_builds)
@@ -271,7 +408,7 @@ TEST(dev_picker_lists_current_first_then_other_builds)
 				"build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n"
 				"build\tbbb2222\tfeature/y\thttps://ex.com/y.zip\n";
 	h.pickAnswer = 0; // keep current
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 
 	CHECK_EQ(h.pickCount, 1);
 	// Entry 0 is the running build; the running build is NOT repeated among the
@@ -290,9 +427,10 @@ TEST(dev_picker_lists_current_first_then_other_builds)
 TEST(dev_cancelled_does_not_install)
 {
 	FakeHost h;
-	h.qDevOut = "build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
+	h.qDevOut = "installed=run1234\n"
+				"build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
 	h.pickAnswer = -1; // cancelled the dialog
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.CountScript("do-install"), 0);
 	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
 }
@@ -305,7 +443,7 @@ TEST(dev_selecting_a_build_installs_it)
 				"build\tbbb2222\tfeature/y\thttps://ex.com/y.zip\n";
 	h.pickAnswer = 2; // entry 2 -> candidate index 1 (feature/y)
 	h.doInstallOut = "ok";
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 
 	CHECK_EQ(h.CountScript("do-install"), 1);
 	std::vector<std::string> args = h.DoInstallArgs();
@@ -315,27 +453,30 @@ TEST(dev_selecting_a_build_installs_it)
 		CHECK_EQ(args[1], "https://ex.com/y.zip"); // the SECOND candidate
 		CHECK_EQ(args[2], "SamplePluginDev");
 	}
-	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
-	if (!h.informs.empty())
-		CHECK_EQ(h.informs[0][0], "開発版ビルドをインストールしました。");
+	CHECK_EQ(h.restartAskCount, 1);
+	CHECK_EQ(h.restartAskText, "開発版ビルドをインストールしました。");
+	CHECK_EQ(h.restartCount, 1);
+	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(0));
 }
 
 TEST(dev_out_of_range_selection_keeps_current)
 {
 	FakeHost h;
-	h.qDevOut = "build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
+	h.qDevOut = "installed=run1234\n"
+				"build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
 	h.pickAnswer = 5; // past the last candidate
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 	CHECK_EQ(h.CountScript("do-install"), 0); // safeguard -> no install
 }
 
 TEST(dev_install_failure_is_reported)
 {
 	FakeHost h;
-	h.qDevOut = "build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
+	h.qDevOut = "installed=run1234\n"
+				"build\taaa1111\tfeature/x\thttps://ex.com/x.zip\n";
 	h.pickAnswer = 1; // the only candidate
 	h.doInstallOut = "error=アーカイブの展開に失敗しました。\n";
-	RunDevStartupCheckWith(h, "main", "run1234");
+	RunDevUpdateCheckWith(h, "main", "run1234");
 
 	CHECK_EQ(static_cast<std::size_t>(h.informs.size()), static_cast<std::size_t>(1));
 	if (!h.informs.empty())
