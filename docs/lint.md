@@ -62,9 +62,10 @@ macOS が `GS_MAC`、Windows が `GS_WIN` の分岐をそれぞれ担当する�
 **すべての行**が clang-tidy でチェックされます。
 
 バージョンについて: SDK 非依存の `lint.yml` と macOS ジョブは clang 18 に固定して
-います。Windows ジョブだけは**最新の LLVM**を使います — ランナーの MSVC 標準ライブラリ
-ヘッダが「Clang 20 以降」を要求する（`static_assert` と Clang 20 の組み込み関数を使う）
-ため、clang-cl / clang-tidy がそれを解析できる新しさである必要があるからです。
+います。Windows ジョブだけは**新しい LLVM を版を固定して**使います（`build.yml` の
+`choco upgrade llvm --version`）— ランナーの MSVC 標準ライブラリヘッダが要求する Clang の
+最低の版（`static_assert` の STL1000）が上がっていくためです。MSVC がより新しい Clang を
+求めるようになったら、この版を上げます。
 
 **採用しているルール:**
 
@@ -89,7 +90,10 @@ scripts/lint.sh --fix    # その場で自動修正（clang-format -i / clang-ti
 `scripts/lint.sh` は CI と同じ全ツールを走らせ、未インストールのツールは
 「skip」と表示して飛ばすので、手元に一部しか入っていなくても部分実行できます
 （完全なゲートは CI 側）。各ツールのインストール方法は未インストール時に表示
-されます。CI が使うバージョンは `lint.yml` 冒頭の `env:` に固定してあります。
+されます。CI が使うバージョンは `lint.yml` 冒頭の `env:` に、pip で入れるツール
+（cmakelang・yamllint とその依存）は `tools/requirements.txt` に固定してあります。後者は
+配布物の SHA256 も記録し、CI は `pip install --require-hashes` で照合します。版とハッシュは
+Dependabot が一緒に更新します。
 
 `.editorconfig` も用意してあり、多くのエディタがインデント・改行・文字コードを
 保存時に合わせるので、CI に到達する前から規則に近い状態を保てます。

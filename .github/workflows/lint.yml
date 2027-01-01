@@ -63,10 +63,9 @@ permissions:
 
 env:
   # Pinned tool versions. Keep these in step with scripts/lint.sh so local runs
-  # and CI use the same tools.
+  # and CI use the same tools. The pip tools (cmakelang, yamllint) are pinned with
+  # hashes in tools/requirements.txt instead, where Dependabot can update them.
   CLANG_VERSION: "18"
-  CMAKELANG_VERSION: "0.6.13"    # cmake-format + cmake-lint
-  YAMLLINT_VERSION: "1.38.0"
   ACTIONLINT_VERSION: "v1.7.12"
   EDITORCONFIG_CHECKER_VERSION: "v3.8.0"
   PSSCRIPTANALYZER_VERSION: "1.24.0"    # PowerShell static analysis
@@ -144,10 +143,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      # cmakelang does not pull in PyYAML, but cmake-format needs it to read the
-      # YAML config file (.cmake-format.yaml), so install it explicitly.
       - name: Install cmakelang
-        run: pip install "cmakelang==${CMAKELANG_VERSION}" pyyaml
+        run: pip install --require-hashes -r tools/requirements.txt
 
       # --check writes nothing and fails if a file is not already formatted; the
       # diff to apply is `cmake-format -i` (or scripts/lint.sh --fix).
@@ -250,7 +247,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install yamllint
-        run: pip install "yamllint==${YAMLLINT_VERSION}"
+        run: pip install --require-hashes -r tools/requirements.txt
 
       - name: Run yamllint
         run: yamllint --strict .
